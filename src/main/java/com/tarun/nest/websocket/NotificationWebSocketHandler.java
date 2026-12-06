@@ -6,8 +6,8 @@ import com.tarun.nest.entity.User;
 import com.tarun.nest.repository.UserRepository;
 import com.tarun.nest.service.RealtimeNotificationService;
 import com.tarun.nest.util.JwtUtil;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
@@ -15,16 +15,22 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 @Component
-@RequiredArgsConstructor
-@Slf4j
 public class NotificationWebSocketHandler extends TextWebSocketHandler {
 
     private static final CloseStatus UNAUTHORIZED = new CloseStatus(4001, "Unauthorized");
+    private static final Logger logger = LoggerFactory.getLogger(NotificationWebSocketHandler.class);
 
     private final ObjectMapper objectMapper;
     private final JwtUtil jwtUtil;
     private final RealtimeNotificationService notificationService;
     private final UserRepository userRepository;
+
+    public NotificationWebSocketHandler(ObjectMapper objectMapper, JwtUtil jwtUtil, RealtimeNotificationService notificationService, UserRepository userRepository) {
+        this.objectMapper = objectMapper;
+        this.jwtUtil = jwtUtil;
+        this.notificationService = notificationService;
+        this.userRepository = userRepository;
+    }
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
@@ -66,7 +72,7 @@ public class NotificationWebSocketHandler extends TextWebSocketHandler {
         try {
             notificationService.replayUnreadNotifications(authenticatedUser.getId(), session);
         } catch (RuntimeException exception) {
-            log.warn("Unable to replay notifications for authenticated user {}", authenticatedUser.getId(), exception);
+            logger.error("Unable to replay notifications for authenticated user {}: {}", authenticatedUser.getId(), exception.getMessage());
         }
     }
 
