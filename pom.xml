@@ -20,6 +20,7 @@
 
     <properties>
         <java.version>21</java.version>
+        <lombok.version>1.18.38</lombok.version>
     </properties>
 
     <dependencies>
@@ -72,8 +73,9 @@
          <dependency>
 	        <groupId>org.projectlombok</groupId>
 	        <artifactId>lombok</artifactId>
-	        <optional>true</optional>
-     	</dependency>
+	        <version>${lombok.version}</version>
+	        <scope>provided</scope>
+      	</dependency>
          
          <dependency>
      		<groupId>org.springdoc</groupId>

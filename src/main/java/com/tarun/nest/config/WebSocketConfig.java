@@ -1,7 +1,6 @@
 package com.tarun.nest.config;
 
 import com.tarun.nest.websocket.NotificationWebSocketHandler;
-import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.socket.config.annotation.EnableWebSocket;
@@ -12,13 +11,16 @@ import java.util.Arrays;
 
 @Configuration
 @EnableWebSocket
-@RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketConfigurer {
 
     private final NotificationWebSocketHandler notificationWebSocketHandler;
 
     @Value("${app.allowed-origins:https://nest-frontend-blue.vercel.app}")
     private String allowedOrigins;
+
+    public WebSocketConfig(NotificationWebSocketHandler notificationWebSocketHandler) {
+        this.notificationWebSocketHandler = notificationWebSocketHandler;
+    }
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {

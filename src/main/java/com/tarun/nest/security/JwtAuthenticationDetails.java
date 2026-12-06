@@ -1,12 +1,25 @@
 package com.tarun.nest.security;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-
-@Getter
-@AllArgsConstructor
 public class JwtAuthenticationDetails {
-    private Long userId;
-    private String email;
-    private String role;
+    private final Long userId;
+    private final String email;
+    private final String role;
+
+    public JwtAuthenticationDetails(Long userId, String email, String role) {
+        this.userId = userId;
+        this.email = email;
+        this.role = role;
+    }
+
+    public Long getUserId() {
+        return userId;
+    }
+
+    public String getEmail() {
+        return email;
+    }
+
+    public String getRole() {
+        return role;
+    }
 }
