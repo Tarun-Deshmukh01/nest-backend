@@ -125,6 +125,11 @@ public class GlobalExceptionHandler {
             HttpServletRequest request) {
 
         ErrorResponse response = new ErrorResponse(
+                LocalDateTime.now(),
+                status.value(),
+                status.getReasonPhrase(),
+                message,
+                request.getRequestURI()
         );
 
         return ResponseEntity.status(status).body(response);
