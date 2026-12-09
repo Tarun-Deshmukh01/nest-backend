@@ -5,7 +5,6 @@ import com.tarun.nest.dto.ReadAllResponse;
 import com.tarun.nest.dto.UnreadCountResponse;
 import com.tarun.nest.security.JwtAuthenticationDetails;
 import com.tarun.nest.service.RealtimeNotificationService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -20,10 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/notifications")
-@RequiredArgsConstructor
 public class NotificationController {
 
     private final RealtimeNotificationService notificationService;
+
+    public NotificationController(RealtimeNotificationService notificationService) {
+        this.notificationService = notificationService;
+    }
 
     @GetMapping
     public Page<NotificationResponse> getNotifications(

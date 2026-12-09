@@ -7,7 +7,6 @@ import com.tarun.nest.service.PaymentService;
 import com.tarun.nest.service.OrderService;
 import com.tarun.nest.util.AuthorizationUtil;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -15,12 +14,17 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/orders")
-@RequiredArgsConstructor
 public class OrderController {
 
     private final OrderService orderService;
     private final PaymentService paymentService;
     private final AuthorizationUtil authorizationUtil;
+
+    public OrderController(OrderService orderService, PaymentService paymentService, AuthorizationUtil authorizationUtil) {
+        this.orderService = orderService;
+        this.paymentService = paymentService;
+        this.authorizationUtil = authorizationUtil;
+    }
 
     @PostMapping
     public ResponseEntity<OrderResponse> createOrder(

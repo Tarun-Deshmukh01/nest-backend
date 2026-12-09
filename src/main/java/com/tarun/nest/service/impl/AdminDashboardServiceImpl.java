@@ -8,16 +8,20 @@ import com.tarun.nest.repository.UserRepository;
 import com.tarun.nest.repository.VendorRepository;
 import com.tarun.nest.service.AdminDashboardService;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 @Service
-@RequiredArgsConstructor
 public class AdminDashboardServiceImpl implements AdminDashboardService {
 
     private final VendorRepository vendorRepository;
     private final ProductRepository productRepository;
     private final UserRepository userRepository;
+
+    public AdminDashboardServiceImpl(VendorRepository vendorRepository, ProductRepository productRepository, UserRepository userRepository) {
+        this.vendorRepository = vendorRepository;
+        this.productRepository = productRepository;
+        this.userRepository = userRepository;
+    }
 
     @Override
     public AdminDashboardResponse getDashboard() {

@@ -77,7 +77,7 @@ class ControllerApiTest {
                 new NotificationController(notificationService),
                 new VendorOrderController(orderService),
                 new VendorController(productService, userRepository, vendorService),
-                new AdminController(vendorService, dashboardService, customerService)
+                new AdminController(vendorService, dashboardService, customerService, productService)
         ).build();
     }
 
