@@ -9,8 +9,6 @@ import com.tarun.nest.util.AuthorizationUtil;
 
 import jakarta.validation.Valid;
 
-import lombok.RequiredArgsConstructor;
-
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -20,11 +18,15 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/cart")
-@RequiredArgsConstructor
 public class CartController {
 
     private final CartService cartService;
     private final AuthorizationUtil authorizationUtil;
+
+    public CartController(CartService cartService, AuthorizationUtil authorizationUtil) {
+        this.cartService = cartService;
+        this.authorizationUtil = authorizationUtil;
+    }
 
     // Add product to customer's cart
     @PostMapping("/items")

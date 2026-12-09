@@ -7,12 +7,13 @@ import com.tarun.nest.dto.ApiResponse;
 import com.tarun.nest.dto.CustomerResponse;
 import com.tarun.nest.dto.UpdateCustomerStatusRequest;
 import com.tarun.nest.dto.VendorResponse;
+import com.tarun.nest.dto.ProductResponse;
 import com.tarun.nest.service.AdminCustomerService;
 import com.tarun.nest.service.AdminDashboardService;
 import com.tarun.nest.service.VendorService;
+import com.tarun.nest.service.ProductService;
 
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 import org.springframework.http.HttpStatus;
@@ -29,13 +30,20 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/admin")
-@RequiredArgsConstructor
 @Slf4j
 public class AdminController {
 
     private final VendorService vendorService;
     private final AdminDashboardService adminDashboardService;
     private final AdminCustomerService adminCustomerService;
+    private final ProductService productService;
+
+    public AdminController(VendorService vendorService, AdminDashboardService adminDashboardService, AdminCustomerService adminCustomerService, ProductService productService) {
+        this.vendorService = vendorService;
+        this.adminDashboardService = adminDashboardService;
+        this.adminCustomerService = adminCustomerService;
+        this.productService = productService;
+    }
 
     @GetMapping("/dashboard")
     public ResponseEntity<ApiResponse> getDashboard(
@@ -236,6 +244,22 @@ public class AdminController {
                         HttpStatus.OK.value(),
                         "Customer status updated successfully",
                         null
+                )
+        );
+    }
+
+    @GetMapping("/products")
+    public ResponseEntity<ApiResponse> getAllProducts(Authentication authentication) {
+
+        log.info("Admin {} fetching all products", authentication.getName());
+
+        List<ProductResponse> products = productService.getAllProducts();
+
+        return ResponseEntity.ok(
+                new ApiResponse(
+                        HttpStatus.OK.value(),
+                        "All products retrieved successfully",
+                        products
                 )
         );
     }

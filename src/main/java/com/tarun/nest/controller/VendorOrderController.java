@@ -5,7 +5,6 @@ import com.tarun.nest.dto.UpdateOrderStatusRequest;
 import com.tarun.nest.security.JwtAuthenticationDetails;
 import com.tarun.nest.service.OrderService;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,10 +12,13 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/vendor/orders")
-@RequiredArgsConstructor
 public class VendorOrderController {
 
     private final OrderService orderService;
+
+    public VendorOrderController(OrderService orderService) {
+        this.orderService = orderService;
+    }
 
     @GetMapping
     public List<OrderResponse> getOrders(Authentication authentication) {

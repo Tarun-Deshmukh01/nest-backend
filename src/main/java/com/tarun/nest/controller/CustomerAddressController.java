@@ -4,7 +4,6 @@ import com.tarun.nest.dto.CustomerAddressRequest;
 import com.tarun.nest.dto.CustomerAddressResponse;
 import com.tarun.nest.service.CustomerAddressService;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
@@ -12,10 +11,13 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping({"/api/user/address", "/api/addresses"})
-@RequiredArgsConstructor
 public class CustomerAddressController {
 
     private final CustomerAddressService customerAddressService;
+
+    public CustomerAddressController(CustomerAddressService customerAddressService) {
+        this.customerAddressService = customerAddressService;
+    }
 
     @GetMapping
     public ResponseEntity<java.util.List<CustomerAddressResponse>> getAddresses(

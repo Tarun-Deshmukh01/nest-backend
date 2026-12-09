@@ -12,7 +12,6 @@ import com.tarun.nest.security.JwtAuthenticationDetails;
 import com.tarun.nest.service.ProductService;
 import com.tarun.nest.service.VendorService;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -27,13 +26,18 @@ import java.io.IOException;
 
 @RestController
 @RequestMapping("/api/vendor")
-@RequiredArgsConstructor
 @Slf4j
 public class VendorController {
 
     private final ProductService productService;
     private final UserRepository userRepository;
     private final VendorService vendorService;
+
+    public VendorController(ProductService productService, UserRepository userRepository, VendorService vendorService) {
+        this.productService = productService;
+        this.userRepository = userRepository;
+        this.vendorService = vendorService;
+    }
 
     @PostMapping(
             value = "/products",
