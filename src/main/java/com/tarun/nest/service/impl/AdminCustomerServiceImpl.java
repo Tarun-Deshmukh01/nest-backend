@@ -2,16 +2,22 @@ package com.tarun.nest.service.impl;
 
 import com.tarun.nest.dto.AdminCustomersResponse;
 import com.tarun.nest.dto.CustomerResponse;
+import com.tarun.nest.entity.Order;
 import com.tarun.nest.entity.Role;
 import com.tarun.nest.entity.User;
 import com.tarun.nest.exception.CustomerNotFoundException;
+import com.tarun.nest.repository.OrderRepository;
 import com.tarun.nest.repository.UserRepository;
 import com.tarun.nest.service.AdminCustomerService;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,6 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AdminCustomerServiceImpl implements AdminCustomerService {
 
     private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
 
     @Override
     @Transactional(readOnly = true)
@@ -35,10 +42,33 @@ public class AdminCustomerServiceImpl implements AdminCustomerService {
 
         long totalCustomers = userRepository.countByRole(Role.CUSTOMER);
 
-        log.info("Retrieved {} customers, total count: {}",
-                customerResponses.size(), totalCustomers);
+        Map<Long, Long> ordersByCustomer = new HashMap<>();
+        List<Order> orders = orderRepository.findAll();
+        for (Order order : orders) {
+            if (order.getUser() != null && order.getUser().getRole() == Role.CUSTOMER) {
+                ordersByCustomer.merge(order.getUser().getId(), 1L, Long::sum);
+            }
+        }
 
-        return new AdminCustomersResponse(totalCustomers, customerResponses);
+        long totalOrders = ordersByCustomer.values().stream().mapToLong(Long::longValue).sum();
+        long returningCustomers = ordersByCustomer.values().stream()
+                .filter(orderCount -> orderCount > 1)
+                .count();
+        BigDecimal averageOrders = totalCustomers == 0
+                ? BigDecimal.ZERO.setScale(2)
+                : BigDecimal.valueOf(totalOrders)
+                        .divide(BigDecimal.valueOf(totalCustomers), 2, RoundingMode.HALF_UP);
+
+        log.info("Retrieved {} customers, total count: {}, total orders: {}, returning customers: {}",
+                customerResponses.size(), totalCustomers, totalOrders, returningCustomers);
+
+        return new AdminCustomersResponse(
+                totalCustomers,
+                totalOrders,
+                returningCustomers,
+                averageOrders,
+                customerResponses
+        );
     }
 
     @Override

@@ -4,6 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Data
@@ -12,6 +13,12 @@ import java.util.List;
 public class AdminCustomersResponse {
 
     private long totalCustomers;
+
+    private long totalOrders;
+
+    private long returningCustomers;
+
+    private BigDecimal averageOrders;
 
     private List<CustomerResponse> customers;
 }

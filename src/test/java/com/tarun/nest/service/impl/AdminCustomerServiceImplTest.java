@@ -5,7 +5,9 @@ import com.tarun.nest.dto.CustomerResponse;
 import com.tarun.nest.entity.Role;
 import com.tarun.nest.entity.User;
 import com.tarun.nest.exception.CustomerNotFoundException;
+import com.tarun.nest.repository.OrderRepository;
 import com.tarun.nest.repository.UserRepository;
+import com.tarun.nest.entity.Order;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -13,6 +15,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.Collections;
 import java.util.List;
@@ -28,6 +31,9 @@ class AdminCustomerServiceImplTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private OrderRepository orderRepository;
 
     @InjectMocks
     private AdminCustomerServiceImpl adminCustomerService;
@@ -129,5 +135,39 @@ class AdminCustomerServiceImplTest {
 
         assertThat(response.getActive()).isFalse();
         verify(userRepository).save(customer);
+    }
+
+    @Test
+    void getAllOrdersSummary_returnsCorrectMetrics() {
+
+        User customer = createUser(1L, "Aarav Sharma", "aarav@example.com", Role.CUSTOMER, true);
+        Order order1 = new Order();
+        order1.setUser(customer);
+        Order order2 = new Order();
+        order2.setUser(customer);
+
+        when(orderRepository.findAll()).thenReturn(List.of(order1, order2));
+        when(userRepository.findByRole(Role.CUSTOMER)).thenReturn(List.of(customer));
+        when(userRepository.countByRole(Role.CUSTOMER)).thenReturn(1L);
+
+        AdminCustomersResponse response = adminCustomerService.getAllCustomers();
+
+        assertThat(response.getTotalOrders()).isEqualTo(2L);
+        assertThat(response.getReturningCustomers()).isEqualTo(1L);
+        assertThat(response.getAverageOrders()).isEqualByComparingTo(new BigDecimal("2.00"));
+    }
+
+    @Test
+    void getAllOrdersSummary_handlesNoOrders() {
+
+        when(orderRepository.findAll()).thenReturn(Collections.emptyList());
+        when(userRepository.findByRole(Role.CUSTOMER)).thenReturn(Collections.emptyList());
+        when(userRepository.countByRole(Role.CUSTOMER)).thenReturn(0L);
+
+        AdminCustomersResponse response = adminCustomerService.getAllCustomers();
+
+        assertThat(response.getTotalOrders()).isZero();
+        assertThat(response.getReturningCustomers()).isZero();
+        assertThat(response.getAverageOrders()).isEqualByComparingTo(BigDecimal.ZERO.setScale(2));
     }
 }
