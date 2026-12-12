@@ -3,6 +3,7 @@ package com.tarun.nest.service;
 import com.tarun.nest.dto.CreateOrderRequest;
 import com.tarun.nest.dto.OrderResponse;
 import com.tarun.nest.dto.VendorCustomerAnalyticsResponse;
+import com.tarun.nest.dto.VendorDashboardResponse;
 import com.tarun.nest.enums.OrderStatus;
 
 import java.util.List;
@@ -30,4 +31,6 @@ public interface OrderService {
             Long vendorUserId,
             OrderStatus status
     );
+
+    VendorDashboardResponse getVendorDashboard(Long vendorUserId);
 }

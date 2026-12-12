@@ -5,6 +5,10 @@ import com.tarun.nest.dto.OrderItemResponse;
 import com.tarun.nest.dto.OrderResponse;
 import com.tarun.nest.dto.VendorCustomerAnalyticsResponse;
 import com.tarun.nest.dto.VendorCustomerResponse;
+import com.tarun.nest.dto.VendorDashboardItem;
+import com.tarun.nest.dto.VendorDashboardRecentOrder;
+import com.tarun.nest.dto.VendorDashboardResponse;
+import com.tarun.nest.dto.VendorDashboardSummary;
 import com.tarun.nest.dto.VendorProductPurchaseResponse;
 import com.tarun.nest.entity.*;
 import com.tarun.nest.enums.OrderPaymentStatus;
@@ -20,6 +24,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.function.Predicate;
 
@@ -334,6 +342,151 @@ public class OrderServiceImpl implements OrderService {
                 .returningCustomers(returningCustomers)
                 .averageOrders(averageOrders)
                 .customers(customers)
+                .build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public VendorDashboardResponse getVendorDashboard(Long vendorUserId) {
+        List<Order> vendorOrders = orderRepository.findByVendorUserId(vendorUserId);
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        LocalDate monthStart = today.withDayOfMonth(1);
+        LocalDate previousMonthStart = monthStart.minusMonths(1);
+
+        BigDecimal totalRevenue = BigDecimal.ZERO.setScale(2);
+        BigDecimal revenueThisMonth = BigDecimal.ZERO.setScale(2);
+        BigDecimal revenuePreviousMonth = BigDecimal.ZERO.setScale(2);
+        Set<Long> totalCustomers = new HashSet<>();
+        Map<Long, LocalDateTime> firstVendorOrderByCustomer = new HashMap<>();
+        long ordersToday = 0;
+
+        for (Order order : vendorOrders) {
+            List<OrderItem> vendorItems = order.getItems().stream()
+                    .filter(item -> isVendorItem(item, vendorUserId))
+                    .toList();
+            if (vendorItems.isEmpty()) {
+                continue;
+            }
+
+            if (order.getUser() != null) {
+                totalCustomers.add(order.getUser().getId());
+                if (order.getCreatedAt() != null) {
+                    firstVendorOrderByCustomer.merge(order.getUser().getId(), order.getCreatedAt(),
+                            (first, candidate) -> candidate.isBefore(first) ? candidate : first);
+                }
+            }
+
+            LocalDateTime createdAt = order.getCreatedAt();
+            if (createdAt != null && createdAt.toLocalDate().equals(today)) {
+                ordersToday++;
+            }
+
+            if (order.getPaymentStatus() == OrderPaymentStatus.PAID) {
+                BigDecimal vendorSales = vendorItems.stream()
+                        .map(item -> item.getLineTotal() == null
+                                ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
+                                : item.getLineTotal())
+                        .reduce(BigDecimal.ZERO, BigDecimal::add)
+                        .setScale(2);
+                totalRevenue = totalRevenue.add(vendorSales);
+
+                if (createdAt != null) {
+                    LocalDate orderDate = createdAt.toLocalDate();
+                    if (!orderDate.isBefore(monthStart)) {
+                        revenueThisMonth = revenueThisMonth.add(vendorSales);
+                    } else if (!orderDate.isBefore(previousMonthStart)
+                            && orderDate.isBefore(monthStart)) {
+                        revenuePreviousMonth = revenuePreviousMonth.add(vendorSales);
+                    }
+                }
+            }
+        }
+
+        BigDecimal salesChangePercent;
+        if (revenuePreviousMonth.signum() == 0) {
+            salesChangePercent = revenueThisMonth.signum() == 0
+                    ? BigDecimal.ZERO.setScale(2)
+                    : BigDecimal.valueOf(100).setScale(2);
+        } else {
+            salesChangePercent = revenueThisMonth.subtract(revenuePreviousMonth)
+                    .divide(revenuePreviousMonth, 4, java.math.RoundingMode.HALF_UP)
+                    .multiply(BigDecimal.valueOf(100))
+                    .setScale(2, java.math.RoundingMode.HALF_UP);
+        }
+
+        long newCustomers = firstVendorOrderByCustomer.values().stream()
+                .filter(createdAt -> createdAt.toLocalDate().equals(today))
+                .count();
+
+        String currency = vendorOrders.stream()
+                .map(Order::getCurrency)
+                .filter(value -> value != null && !value.isBlank())
+                .findFirst()
+                .orElse("INR");
+
+        List<VendorDashboardRecentOrder> recentOrders = vendorOrders.stream()
+                .sorted(Comparator.comparing(Order::getCreatedAt,
+                        Comparator.nullsLast(Comparator.naturalOrder())).reversed())
+                .limit(10)
+                .map(order -> {
+                    List<OrderItem> vendorItems = order.getItems().stream()
+                            .filter(item -> isVendorItem(item, vendorUserId))
+                            .toList();
+                    BigDecimal vendorTotal = vendorItems.stream()
+                            .map(item -> item.getLineTotal() == null
+                                    ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
+                                    : item.getLineTotal())
+                            .reduce(BigDecimal.ZERO, BigDecimal::add)
+                            .setScale(2);
+
+                    OrderStatus status = fulfillmentRepository
+                            .findByOrderIdAndVendorId(order.getId(), vendorUserId)
+                            .map(VendorOrderFulfillment::getStatus)
+                            .orElse(order.getStatus());
+
+                    List<VendorDashboardItem> items = vendorItems.stream()
+                            .map(item -> VendorDashboardItem.builder()
+                                    .productId(item.getProduct().getId())
+                                    .productName(item.getProductNameSnapshot() == null
+                                            ? item.getProduct().getName()
+                                            : item.getProductNameSnapshot())
+                                    .quantity(item.getQuantity())
+                                    .unitPrice(item.getPrice().setScale(2))
+                                    .subtotal(item.getLineTotal() == null
+                                            ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity())).setScale(2)
+                                            : item.getLineTotal().setScale(2))
+                                    .build())
+                            .toList();
+
+                    String createdAt = order.getCreatedAt() == null
+                            ? null
+                            : OffsetDateTime.of(order.getCreatedAt(), ZoneOffset.UTC)
+                                    .format(DateTimeFormatter.ISO_INSTANT);
+
+                    return VendorDashboardRecentOrder.builder()
+                            .orderId(order.getId())
+                            .orderNumber(order.getOrderNumber())
+                            .status(status)
+                            .totalAmount(vendorTotal)
+                            .createdAt(createdAt)
+                            .items(items)
+                            .build();
+                })
+                .toList();
+
+        return VendorDashboardResponse.builder()
+                .currency(currency)
+                .summary(VendorDashboardSummary.builder()
+                        .totalSales(revenueThisMonth)
+                        .salesChangePercent(salesChangePercent)
+                        .totalOrders(vendorOrders.size())
+                        .ordersToday(ordersToday)
+                        .totalCustomers(totalCustomers.size())
+                        .newCustomers(newCustomers)
+                        .totalRevenue(totalRevenue)
+                        .revenueThisMonth(revenueThisMonth)
+                        .build())
+                .recentOrders(recentOrders)
                 .build();
     }
 
