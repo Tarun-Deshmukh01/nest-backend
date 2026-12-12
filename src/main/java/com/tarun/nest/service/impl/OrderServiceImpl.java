@@ -3,6 +3,9 @@ package com.tarun.nest.service.impl;
 import com.tarun.nest.dto.CreateOrderRequest;
 import com.tarun.nest.dto.OrderItemResponse;
 import com.tarun.nest.dto.OrderResponse;
+import com.tarun.nest.dto.VendorCustomerAnalyticsResponse;
+import com.tarun.nest.dto.VendorCustomerResponse;
+import com.tarun.nest.dto.VendorProductPurchaseResponse;
 import com.tarun.nest.entity.*;
 import com.tarun.nest.enums.OrderPaymentStatus;
 import com.tarun.nest.enums.OrderStatus;
@@ -248,6 +251,92 @@ public class OrderServiceImpl implements OrderService {
         return getVendorOrder(orderId, vendorUserId);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public VendorCustomerAnalyticsResponse getVendorCustomerAnalytics(Long vendorUserId) {
+        List<Order> vendorOrders = orderRepository.findByVendorUserId(vendorUserId);
+        Map<Long, CustomerAggregate> aggregates = new LinkedHashMap<>();
+        int totalOrders = 0;
+
+        for (Order order : vendorOrders) {
+            List<OrderItem> vendorItems = order.getItems().stream()
+                    .filter(item -> isVendorItem(item, vendorUserId))
+                    .toList();
+            if (vendorItems.isEmpty()) {
+                continue;
+            }
+
+            totalOrders++;
+            User customer = order.getUser();
+            CustomerAggregate aggregate = aggregates.computeIfAbsent(
+                    customer.getId(), id -> new CustomerAggregate(customer));
+            aggregate.orderIds.add(order.getId());
+
+            for (OrderItem item : vendorItems) {
+                BigDecimal spent = item.getLineTotal() == null
+                        ? item.getPrice().multiply(BigDecimal.valueOf(item.getQuantity()))
+                        : item.getLineTotal();
+                aggregate.totalSpent = aggregate.totalSpent.add(spent);
+
+                Long productId = item.getProduct().getId();
+                ProductAggregate product = aggregate.products.computeIfAbsent(
+                        productId,
+                        id -> new ProductAggregate(
+                                productId,
+                                item.getProductNameSnapshot() == null
+                                        ? item.getProduct().getName()
+                                        : item.getProductNameSnapshot(),
+                                item.getProductImageSnapshot() == null
+                                        ? item.getProduct().getImageUrl()
+                                        : item.getProductImageSnapshot()));
+                product.quantity += item.getQuantity();
+                product.totalSpent = product.totalSpent.add(spent);
+            }
+        }
+
+        List<VendorCustomerResponse> customers = aggregates.values().stream()
+                .map(aggregate -> VendorCustomerResponse.builder()
+                        .customerId(aggregate.customer.getId())
+                        .name(aggregate.customer.getName())
+                        .email(aggregate.customer.getEmail())
+                        .mobileNumber(aggregate.customer.getMobileNumber())
+                        .orderCount(aggregate.orderIds.size())
+                        .productCount(aggregate.products.size())
+                        .totalSpent(aggregate.totalSpent)
+                        .products(aggregate.products.values().stream()
+                                .map(product -> VendorProductPurchaseResponse.builder()
+                                        .productId(product.productId)
+                                        .productName(product.productName)
+                                        .productImage(product.productImage)
+                                        .quantity(product.quantity)
+                                        .totalSpent(product.totalSpent)
+                                        .build())
+                                .sorted(Comparator.comparing(VendorProductPurchaseResponse::getProductName,
+                                        Comparator.nullsLast(String.CASE_INSENSITIVE_ORDER)))
+                                .toList())
+                        .build())
+                .sorted(Comparator.comparing(VendorCustomerResponse::getTotalSpent).reversed())
+                .toList();
+
+        int totalCustomers = customers.size();
+        int returningCustomers = (int) customers.stream()
+                .filter(customer -> customer.getOrderCount() > 1)
+                .count();
+        BigDecimal averageOrders = totalCustomers == 0
+                ? BigDecimal.ZERO.setScale(2)
+                : BigDecimal.valueOf(totalOrders)
+                        .divide(BigDecimal.valueOf(totalCustomers), 2, java.math.RoundingMode.HALF_UP);
+
+        return VendorCustomerAnalyticsResponse.builder()
+                .vendorId(vendorUserId)
+                .totalCustomers(totalCustomers)
+                .totalOrders(totalOrders)
+                .returningCustomers(returningCustomers)
+                .averageOrders(averageOrders)
+                .customers(customers)
+                .build();
+    }
+
     private OrderStatus aggregateStatus(Long orderId) {
         List<OrderStatus> statuses = fulfillmentRepository.findByOrderId(orderId)
                 .stream()
@@ -325,5 +414,30 @@ public class OrderServiceImpl implements OrderService {
                 .createdAt(order.getCreatedAt())
                 .items(items)
                 .build();
+    }
+
+    private static class CustomerAggregate {
+        private final User customer;
+        private final Set<Long> orderIds = new HashSet<>();
+        private final Map<Long, ProductAggregate> products = new LinkedHashMap<>();
+        private BigDecimal totalSpent = BigDecimal.ZERO;
+
+        private CustomerAggregate(User customer) {
+            this.customer = customer;
+        }
+    }
+
+    private static class ProductAggregate {
+        private final Long productId;
+        private final String productName;
+        private final String productImage;
+        private int quantity;
+        private BigDecimal totalSpent = BigDecimal.ZERO;
+
+        private ProductAggregate(Long productId, String productName, String productImage) {
+            this.productId = productId;
+            this.productName = productName;
+            this.productImage = productImage;
+        }
     }
 }

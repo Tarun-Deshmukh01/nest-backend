@@ -2,6 +2,7 @@ package com.tarun.nest.controller;
 
 import com.tarun.nest.dto.OrderResponse;
 import com.tarun.nest.dto.UpdateOrderStatusRequest;
+import com.tarun.nest.dto.VendorCustomerAnalyticsResponse;
 import com.tarun.nest.security.JwtAuthenticationDetails;
 import com.tarun.nest.service.OrderService;
 import jakarta.validation.Valid;
@@ -40,6 +41,16 @@ public class VendorOrderController {
         return orderService.updateVendorOrderStatus(
                 orderId, userId(authentication), request.status()
         );
+    }
+
+    @GetMapping("/customers")
+    public VendorCustomerAnalyticsResponse getCustomerAnalytics(Authentication authentication) {
+        return orderService.getVendorCustomerAnalytics(userId(authentication));
+    }
+
+    @GetMapping("/customer-analytics")
+    public VendorCustomerAnalyticsResponse getCustomerAnalyticsAlias(Authentication authentication) {
+        return orderService.getVendorCustomerAnalytics(userId(authentication));
     }
 
     private Long userId(Authentication authentication) {
